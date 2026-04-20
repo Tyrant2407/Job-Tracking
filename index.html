@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JobTracker Pro</title>
+    <meta name="theme-color" content="#4F46E5">
+    <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22JobTracker%22,%22short_name%22:%22JobTracker%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22#ffffff%22}">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-900">
+
+<div x-data="jobApp()" x-init="init()" class="max-w-6xl mx-auto p-4 sm:p-8" x-cloak>
+    
+    <header class="mb-8 flex justify-between items-center">
+        <div>
+            <h1 class="text-3xl font-bold text-indigo-600">JobTracker <span class="text-gray-400 text-lg font-normal">v1.0</span></h1>
+            <p class="text-gray-500">Kelola lamaran pekerjaan Anda dengan terstruktur.</p>
+        </div>
+        <button @click="showForm = !showForm" 
+                class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg shadow-md transition duration-200">
+            <span x-text="showForm ? '− Tutup Form' : '+ Tambah Lamaran'"></span>
+        </button>
+    </header>
+
+    <section x-show="showForm" x-transition 
+             class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-8">
+        <form @submit.prevent="addJob()">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Perusahaan</label>
+                    <input x-model="newJob.company" type="text" required class="w-full border rounded-md p-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Posisi</label>
+                    <input x-model="newJob.role" type="text" required class="w-full border rounded-md p-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Link Lowongan/File</label>
+                    <input x-model="newJob.link" type="url" placeholder="https://..." class="w-full border rounded-md p-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Status</label>
+                    <select x-model="newJob.status" class="w-full border rounded-md p-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="Applied">Applied</option>
+                        <option value="Interview">Interview</option>
+                        <option value="Technical Test">Technical Test</option>
+                        <option value="Rejected">Rejected</option>
+                        <option value="Offered">Offered</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="mt-4 w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-md transition">
+                Simpan Data
+            </button>
+        </form>
+    </section>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-gray-50 border-b border-gray-100">
+                    <tr>
+                        <th class="px-6 py-4 font-semibold text-sm">Tanggal</th>
+                        <th class="px-6 py-4 font-semibold text-sm">Perusahaan</th>
+                        <th class="px-6 py-4 font-semibold text-sm">Posisi</th>
+                        <th class="px-6 py-4 font-semibold text-sm">Status</th>
+                        <th class="px-6 py-4 font-semibold text-sm">Link</th>
+                        <th class="px-6 py-4 font-semibold text-sm text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50">
+                    <template x-for="(job, index) in jobs" :key="index">
+                        <tr class="hover:bg-gray-50 transition">
+                            <td class="px-6 py-4 text-sm text-gray-500" x-text="job.date"></td>
+                            <td class="px-6 py-4 font-medium text-gray-800" x-text="job.company"></td>
+                            <td class="px-6 py-4 text-sm text-gray-600" x-text="job.role"></td>
+                            <td class="px-6 py-4 text-sm">
+                                <span :class="{
+                                    'bg-blue-100 text-blue-700': job.status === 'Applied',
+                                    'bg-yellow-100 text-yellow-700': job.status === 'Interview' || job.status === 'Technical Test',
+                                    'bg-red-100 text-red-700': job.status === 'Rejected',
+                                    'bg-green-100 text-green-700': job.status === 'Offered'
+                                }" class="px-3 py-1 rounded-full text-xs font-bold uppercase" x-text="job.status"></span>
+                            </td>
+                            <td class="px-6 py-4 text-sm">
+                                <a :href="job.link" target="_blank" class="text-indigo-600 hover:underline" x-show="job.link">Buka Link</a>
+                                <span class="text-gray-400" x-show="!job.link">-</span>
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <button @click="deleteJob(index)" class="text-red-400 hover:text-red-600 transition">
+                                    Hapus
+                                </button>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+        
+        <div x-show="jobs.length === 0" class="p-12 text-center text-gray-400">
+            Belum ada data lamaran. Klik "Tambah Lamaran" untuk memulai.
+        </div>
+    </div>
+</div>
+
+<script>
+    function jobApp() {
+        return {
+            showForm: false,
+            jobs: [],
+            newJob: {
+                company: '',
+                role: '',
+                link: '',
+                status: 'Applied'
+            },
+            init() {
+                const stored = localStorage.getItem('job_data');
+                if (stored) this.jobs = JSON.parse(stored);
+            },
+            addJob() {
+                const date = new Date().toLocaleDateString('id-ID');
+                this.jobs.unshift({ ...this.newJob, date });
+                this.save();
+                this.resetForm();
+            },
+            deleteJob(index) {
+                if(confirm('Hapus data ini?')) {
+                    this.jobs.splice(index, 1);
+                    this.save();
+                }
+            },
+            save() {
+                localStorage.setItem('job_data', JSON.stringify(this.jobs));
+            },
+            resetForm() {
+                this.newJob = { company: '', role: '', link: '', status: 'Applied' };
+                this.showForm = false;
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
