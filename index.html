@@ -22,7 +22,7 @@
             <h1 class="text-3xl font-bold text-indigo-600">JobTracker <span class="text-gray-400 text-lg font-normal">v1.0</span></h1>
             <p class="text-gray-500">Kelola lamaran pekerjaan Anda dengan terstruktur.</p>
         </div>
-        <button @click="showForm = !showForm" 
+        <button @click="toggleForm()" 
                 class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg shadow-md transition duration-200">
             <span x-text="showForm ? '− Tutup Form' : '+ Tambah Lamaran'"></span>
         </button>
@@ -30,7 +30,10 @@
 
     <section x-show="showForm" x-transition 
              class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-8">
-        <form @submit.prevent="addJob()">
+        <div class="mb-4">
+            <h2 class="text-lg font-semibold text-gray-700" x-text="editingIndex !== null ? 'Edit Data Lamaran' : 'Tambah Data Baru'"></h2>
+        </div>
+        <form @submit.prevent="saveJob()">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                     <label class="block text-sm font-medium mb-1">Perusahaan</label>
@@ -55,9 +58,14 @@
                     </select>
                 </div>
             </div>
-            <button type="submit" class="mt-4 w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-md transition">
-                Simpan Data
-            </button>
+            
+            <div class="mt-4 flex gap-3">
+                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-md transition" x-text="editingIndex !== null ? 'Perbarui Data' : 'Simpan Data'">
+                </button>
+                <button type="button" x-show="editingIndex !== null" @click="resetForm()" class="w-full bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-md transition">
+                    Batal Edit
+                </button>
+            </div>
         </form>
     </section>
 
@@ -93,7 +101,10 @@
                                 <span class="text-gray-400" x-show="!job.link">-</span>
                             </td>
                             <td class="px-6 py-4 text-center">
-                                <button @click="deleteJob(index)" class="text-red-400 hover:text-red-600 transition">
+                                <button @click="editJob(index)" class="text-blue-500 hover:text-blue-700 transition mr-3 font-medium">
+                                    Edit
+                                </button>
+                                <button @click="deleteJob(index)" class="text-red-400 hover:text-red-600 transition font-medium">
                                     Hapus
                                 </button>
                             </td>
@@ -113,6 +124,7 @@
     function jobApp() {
         return {
             showForm: false,
+            editingIndex: null, // Menyimpan index data yang sedang diedit
             jobs: [],
             newJob: {
                 company: '',
@@ -124,16 +136,42 @@
                 const stored = localStorage.getItem('job_data');
                 if (stored) this.jobs = JSON.parse(stored);
             },
-            addJob() {
-                const date = new Date().toLocaleDateString('id-ID');
-                this.jobs.unshift({ ...this.newJob, date });
+            toggleForm() {
+                if (this.showForm && this.editingIndex !== null) {
+                    this.resetForm(); // Jika menutup form saat edit, batalkan edit
+                } else {
+                    this.showForm = !this.showForm;
+                }
+            },
+            saveJob() {
+                if (this.editingIndex !== null) {
+                    // Update data yang ada (pertahankan tanggal asli)
+                    const originalDate = this.jobs[this.editingIndex].date;
+                    this.jobs[this.editingIndex] = { ...this.newJob, date: originalDate };
+                } else {
+                    // Tambah data baru
+                    const date = new Date().toLocaleDateString('id-ID');
+                    this.jobs.unshift({ ...this.newJob, date });
+                }
                 this.save();
                 this.resetForm();
+            },
+            editJob(index) {
+                this.editingIndex = index;
+                // Salin data ke form agar tidak langsung mengubah tabel sebelum di-save
+                this.newJob = { ...this.jobs[index] };
+                this.showForm = true;
+                // Scroll ke atas agar form terlihat
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             },
             deleteJob(index) {
                 if(confirm('Hapus data ini?')) {
                     this.jobs.splice(index, 1);
                     this.save();
+                    // Jika data yang dihapus sedang diedit, reset form
+                    if (this.editingIndex === index) {
+                        this.resetForm();
+                    }
                 }
             },
             save() {
@@ -141,6 +179,7 @@
             },
             resetForm() {
                 this.newJob = { company: '', role: '', link: '', status: 'Applied' };
+                this.editingIndex = null;
                 this.showForm = false;
             }
         }
