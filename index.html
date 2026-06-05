@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JobTracker Pro</title>
     <meta name="theme-color" content="#4F46E5">
-    <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22JobTracker%22,%22short_name%22:%22JobTracker%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22#ffffff%22}">
+    <link class="manifest" href="data:application/manifest+json,{%22name%22:%22JobTracker%22,%22short_name%22:%22JobTracker%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22#ffffff%22}">
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -19,7 +19,7 @@
     
     <header class="mb-8 flex justify-between items-center">
         <div>
-            <h1 class="text-3xl font-bold text-indigo-600">JobTracker <span class="text-gray-400 text-lg font-normal">v1.0</span></h1>
+            <h1 class="text-3xl font-bold text-indigo-600">JobTracker <span class="text-gray-400 text-lg font-normal">v1.1</span></h1>
             <p class="text-gray-500">Kelola lamaran pekerjaan Anda dengan terstruktur.</p>
         </div>
         <button @click="toggleForm()" 
@@ -69,6 +69,18 @@
         </form>
     </section>
 
+    <div class="mb-4 flex justify-end">
+        <div class="relative w-full md:w-80">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+            </span>
+            <input x-model="searchQuery" type="text" placeholder="Cari perusahaan atau posisi..." 
+                   class="w-full border border-gray-200 rounded-lg pl-10 pr-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm bg-white shadow-sm">
+        </div>
+    </div>
+
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -83,7 +95,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-50">
-                    <template x-for="(job, index) in jobs" :key="index">
+                    <template x-for="job in filteredJobs" :key="job.originalIndex">
                         <tr class="hover:bg-gray-50 transition">
                             <td class="px-6 py-4 text-sm text-gray-500" x-text="job.date"></td>
                             <td class="px-6 py-4 font-medium text-gray-800" x-text="job.company"></td>
@@ -101,10 +113,10 @@
                                 <span class="text-gray-400" x-show="!job.link">-</span>
                             </td>
                             <td class="px-6 py-4 text-center">
-                                <button @click="editJob(index)" class="text-blue-500 hover:text-blue-700 transition mr-3 font-medium">
+                                <button @click="editJob(job.originalIndex)" class="text-blue-500 hover:text-blue-700 transition mr-3 font-medium">
                                     Edit
                                 </button>
-                                <button @click="deleteJob(index)" class="text-red-400 hover:text-red-600 transition font-medium">
+                                <button @click="deleteJob(job.originalIndex)" class="text-red-400 hover:text-red-600 transition font-medium">
                                     Hapus
                                 </button>
                             </td>
@@ -117,6 +129,9 @@
         <div x-show="jobs.length === 0" class="p-12 text-center text-gray-400">
             Belum ada data lamaran. Klik "Tambah Lamaran" untuk memulai.
         </div>
+        <div x-show="jobs.length > 0 && filteredJobs.length === 0" class="p-12 text-center text-gray-400" x-cloak>
+            Data lamaran tidak ditemukan untuk pencarian tersebut.
+        </div>
     </div>
 </div>
 
@@ -124,7 +139,8 @@
     function jobApp() {
         return {
             showForm: false,
-            editingIndex: null, // Menyimpan index data yang sedang diedit
+            editingIndex: null,
+            searchQuery: '', // State baru untuk menyimpan query pencarian
             jobs: [],
             newJob: {
                 company: '',
@@ -136,20 +152,33 @@
                 const stored = localStorage.getItem('job_data');
                 if (stored) this.jobs = JSON.parse(stored);
             },
+            // Getter computed property untuk menyaring data secara otomatis
+            get filteredJobs() {
+                // Menambahkan penanda originalIndex pada setiap item agar aksi edit/hapus tidak salah sasaran
+                const mappedJobs = this.jobs.map((job, index) => ({ ...job, originalIndex: index }));
+                
+                if (!this.searchQuery.trim()) {
+                    return mappedJobs;
+                }
+                
+                const query = this.searchQuery.toLowerCase().trim();
+                return mappedJobs.filter(job => 
+                    job.company.toLowerCase().includes(query) || 
+                    job.role.toLowerCase().includes(query)
+                );
+            },
             toggleForm() {
                 if (this.showForm && this.editingIndex !== null) {
-                    this.resetForm(); // Jika menutup form saat edit, batalkan edit
+                    this.resetForm();
                 } else {
                     this.showForm = !this.showForm;
                 }
             },
             saveJob() {
                 if (this.editingIndex !== null) {
-                    // Update data yang ada (pertahankan tanggal asli)
                     const originalDate = this.jobs[this.editingIndex].date;
                     this.jobs[this.editingIndex] = { ...this.newJob, date: originalDate };
                 } else {
-                    // Tambah data baru
                     const date = new Date().toLocaleDateString('id-ID');
                     this.jobs.unshift({ ...this.newJob, date });
                 }
@@ -158,17 +187,14 @@
             },
             editJob(index) {
                 this.editingIndex = index;
-                // Salin data ke form agar tidak langsung mengubah tabel sebelum di-save
                 this.newJob = { ...this.jobs[index] };
                 this.showForm = true;
-                // Scroll ke atas agar form terlihat
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             },
             deleteJob(index) {
                 if(confirm('Hapus data ini?')) {
                     this.jobs.splice(index, 1);
                     this.save();
-                    // Jika data yang dihapus sedang diedit, reset form
                     if (this.editingIndex === index) {
                         this.resetForm();
                     }
